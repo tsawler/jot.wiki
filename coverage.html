@@ -1,0 +1,296 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>jot: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/tsawler/jot/jot.go (91.5%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package jot
+
+import (
+        "errors"
+        "fmt"
+        "github.com/golang-jwt/jwt/v5"
+        "net/http"
+        "strings"
+        "time"
+)
+
+// Auth is the type used to instantiate this package.
+type Auth struct {
+        Issuer        string        // Who issues the token, e.g. company.com.
+        Audience      string        // Who is the token for, e.g. company.com.
+        Secret        string        // A strong secret, used to sign the tokens.
+        TokenExpiry   time.Duration // When does the token expire, e.g. time.Minute * 15.
+        RefreshExpiry time.Duration // When does the refresh token expire, e.g. time.Hour * 24.
+        CookieDomain  string        // The domain, for refresh cookies.
+        CookiePath    string        // The path, for refresh cookies.
+        CookieName    string        // The name of the refresh token cookie.
+}
+
+// User is a generic type used to hold the minimal amount of data we require in order to issue tokens.
+type User struct {
+        ID        int    `json:"id"`
+        FirstName string `json:"first_name"`
+        LastName  string `json:"last_name"`
+}
+
+// TokenPairs is the type used to generate JSON containing the JWT token and the refresh token.
+type TokenPairs struct {
+        Token        string `json:"access_token"`
+        RefreshToken string `json:"refresh_token"`
+}
+
+// Claims is the type used to describe the claims in a given token.
+type Claims struct {
+        jwt.RegisteredClaims
+}
+
+// New returns an instance of Auth, with sensible defaults where possible. Naturally,
+// any of defaults can be overridden.
+func New(d string) Auth <span class="cov8" title="1">{
+        return Auth{
+                Issuer:        d,
+                Audience:      d,
+                TokenExpiry:   time.Minute * 15,
+                RefreshExpiry: time.Hour * 24,
+                CookieName:    "refresh_token",
+                CookiePath:    "/",
+                CookieDomain:  d,
+        }
+}</span>
+
+// GetTokenFromHeaderAndVerify extracts a token from the Authorization header, verifies it, and returns the
+// token, the claims, and error, if any.
+func (j *Auth) GetTokenFromHeaderAndVerify(w http.ResponseWriter, r *http.Request) (string, *Claims, error) <span class="cov8" title="1">{
+        w.Header().Add("Vary", "Authorization")
+
+        // Get the Authorization header.
+        authHeader := r.Header.Get("Authorization")
+
+        // Sanity check.
+        if authHeader == "" </span><span class="cov8" title="1">{
+                return "", nil, errors.New("no auth header")
+        }</span>
+
+        // Split the header up on spaces.
+        <span class="cov8" title="1">headerParts := strings.Split(authHeader, " ")
+        if len(headerParts) != 2 </span><span class="cov8" title="1">{
+                return "", nil, errors.New("invalid auth header")
+        }</span>
+
+        // Check to see if we have the word "Bearer" in the right spot (we should).
+        <span class="cov8" title="1">if headerParts[0] != "Bearer" </span><span class="cov8" title="1">{
+                return "", nil, errors.New("unauthorized - no bearer")
+        }</span>
+
+        // Get the actual token.
+        <span class="cov8" title="1">token := headerParts[1]
+
+        // Declare an empty Claims variable.
+        claims := &amp;Claims{}
+
+        // Parse the token with our claims (we read into claims), using our secret (from the receiver).
+        _, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (interface{}, error) </span><span class="cov8" title="1">{
+                // validate the signing algorithm is what we expect
+                if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+                }</span>
+                <span class="cov8" title="1">return []byte(j.Secret), nil</span>
+        })
+
+        // Check for errors. Note that this catches expired tokens as well.
+        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                // return an easy to spot error if the token is expired
+                if strings.HasPrefix(err.Error(), "token is expired by") </span><span class="cov0" title="0">{
+                        return "", nil, errors.New("expired token")
+                }</span>
+                <span class="cov8" title="1">return "", nil, err</span>
+        }
+
+        // Make sure we issued this token.
+        <span class="cov8" title="1">if claims.Issuer != j.Issuer </span><span class="cov8" title="1">{
+                // we did not issue this token
+                return "", nil, errors.New("incorrect issuer")
+        }</span>
+
+        // If we get this far, the token is valid, so we return it, along with the claims.
+        <span class="cov8" title="1">return token, claims, nil</span>
+}
+
+// GenerateTokenPair takes a user of type jot.User and attempts to generate a pair of tokens for that user
+// (jwt and refresh tokens).
+func (j *Auth) GenerateTokenPair(user *User) (TokenPairs, error) <span class="cov8" title="1">{
+        // Create token.
+        token := jwt.New(jwt.SigningMethodHS256)
+
+        // Set claims.
+        claims := token.Claims.(jwt.MapClaims)
+        claims["name"] = fmt.Sprintf("%s %s", user.FirstName, user.LastName)
+        claims["sub"] = fmt.Sprint(user.ID)
+        claims["aud"] = j.Audience
+        claims["iss"] = j.Issuer
+        claims["iat"] = time.Now().UTC().Unix()
+        claims["typ"] = "JWT"
+
+        // Set expiry; should be short!
+        claims["exp"] = time.Now().UTC().Add(j.TokenExpiry).Unix()
+
+        // Create signed token.
+        signedAccessToken, err := token.SignedString([]byte(j.Secret))
+        if err != nil </span><span class="cov0" title="0">{
+                return TokenPairs{}, err
+        }</span>
+
+        // Create refresh token and set claims (just subject, issued at, and expiry).
+        <span class="cov8" title="1">refreshToken := jwt.New(jwt.SigningMethodHS256)
+        refreshTokenClaims := refreshToken.Claims.(jwt.MapClaims)
+        refreshTokenClaims["sub"] = fmt.Sprint(user.ID)
+        refreshTokenClaims["iat"] = time.Now().UTC().Unix()
+
+        // Set expiry; must be longer than JWT token expiry!
+        refreshTokenClaims["exp"] = time.Now().UTC().Add(j.RefreshExpiry).Unix()
+
+        // Create signed refresh token.
+        signedRefreshToken, err := refreshToken.SignedString([]byte(j.Secret))
+        if err != nil </span><span class="cov0" title="0">{
+                return TokenPairs{}, err
+        }</span>
+
+        // Create token pairs and populate with signed tokens.
+        <span class="cov8" title="1">var tokenPairs = TokenPairs{
+                Token:        signedAccessToken,
+                RefreshToken: signedRefreshToken,
+        }
+
+        // Return the token pair, and no error.
+        return tokenPairs, nil</span>
+}
+
+// GetRefreshCookie returns a cookie containing the refresh token. Note that the cookie is http only, secure,
+// and set to same site strict mode.
+func (j *Auth) GetRefreshCookie(refreshToken string) *http.Cookie <span class="cov8" title="1">{
+        return &amp;http.Cookie{
+                Name:     j.CookieName,
+                Path:     j.CookiePath,
+                Value:    refreshToken,
+                Expires:  time.Now().Add(j.RefreshExpiry),
+                MaxAge:   int(j.RefreshExpiry.Seconds()),
+                SameSite: http.SameSiteStrictMode,
+                Domain:   j.CookieDomain,
+                HttpOnly: true,
+                Secure:   true,
+        }
+}</span>
+
+// GetExpiredRefreshCookie is a convenience method to return a cookie suitable for forcing a user's browser
+// to delete the existing cookie.
+func (j *Auth) GetExpiredRefreshCookie() *http.Cookie <span class="cov8" title="1">{
+        return &amp;http.Cookie{
+                Name:     j.CookieName,
+                Value:    "",
+                Domain:   j.CookieDomain,
+                Path:     j.CookiePath,
+                MaxAge:   -1,
+                Expires:  time.Unix(0, 0),
+                HttpOnly: true,
+                SameSite: http.SameSiteStrictMode,
+                Secure:   true,
+        }
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
